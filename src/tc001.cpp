@@ -1741,6 +1741,9 @@ void setScaleControls() {
 #else
 	ColorScaleWidth = 3 + MyScale;  // 4 to N
 #endif
+	// The scale is drawn in YUYV and converted with cvtColor(COLOR_YUV2BGR_YUYV), which
+	// requires an even width in newer OpenCV (4.10+ asserts sz.width % 2 == 0; 4.6 did not).
+	ColorScaleWidth += (ColorScaleWidth & 1);
 
 	// Help needs to be redrawn based on font change
 	controls.lastHelpScale = -1; // trigger Help to be redrawn
