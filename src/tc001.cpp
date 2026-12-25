@@ -20,6 +20,7 @@ using namespace std;
 using namespace cv;
 
 #include "thread.h" // threads and FIFO ring buffer
+#include "qt_toolbar.h" // optional Qt toolbar buttons
 
 #define VERSION_STR "0.9.3"
 /*****************************************************************************************
@@ -5800,6 +5801,12 @@ int mainPrivate (int argc, char *argv[]) {
 		// Use following sleepMicros() to throttle FPS
 		int c = (char)waitKeyEx( 1 );
 #endif
+
+		// Toolbar buttons (Qt builds only) are handled as if their key was pressed
+		qtToolbarInstall( WINDOW_NAME );
+		if ( -1 == c ) {
+			c = qtToolbarPendingKey();
+		}
 			
                 if ( takeSnapshot ) {
                         printf("%s", GREEN_STR() );

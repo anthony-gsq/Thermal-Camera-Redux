@@ -58,7 +58,20 @@ DEFAULT_FLAGS='-DBORDER_LAYOUT=0 -DDEFAULT_FONT=0 -DDEFAULT_COLORMAP=4 -DROTATIO
 #DEFAULT_FLAGS='-DBORDER_LAYOUT=0 -DDEFAULT_FONT=0 -DDEFAULT_COLORMAP=4 -DROTATION=0 -DDISPLAY_WIDTH=1280 -DDISPLAY_HEIGHT=1024 -DUSE_CELSIUS=0 -DHUD_ALPHA=0.4'
 
 # Compile and link Redux Thermal Camera code
-g++ -Wall -Wextra -O3 -ffast-math ${DEFAULT_FLAGS} ${CFLAGS} -DUSE_ASSERT=0 -I/usr/include/opencv4 tc001.cpp thread.cpp -o redux -lpthread `pkg-config --cflags --libs opencv4`
+# Optional Qt toolbar buttons (Rotate).  Enabled only when OpenCV's HighGUI uses Qt and
+# the matching Qt development files are installed (qtbase5-dev or qt6-base-dev).
+QT_PC=$(ldd "$(pkg-config --variable=libdir opencv4)"/libopencv_highgui.so* 2>/dev/null | grep -o 'libQt[56]Widgets' | head -1 | sed 's/^lib//')
+QT_FLAGS='-DUSE_QT_TOOLBAR=0'
+QT_LIBS=''
+if [ -n "$QT_PC" ] && pkg-config --exists "$QT_PC"; then
+	QT_FLAGS="-DUSE_QT_TOOLBAR=1 -fPIC `pkg-config --cflags $QT_PC`"
+	QT_LIBS="`pkg-config --libs $QT_PC`"
+	echo "Qt toolbar buttons enabled ($QT_PC)"
+elif [ -n "$QT_PC" ]; then
+	echo "Qt toolbar buttons disabled: install the $QT_PC development files (qtbase5-dev or qt6-base-dev)"
+fi
+
+g++ -Wall -Wextra -O3 -ffast-math ${DEFAULT_FLAGS} ${CFLAGS} -DUSE_ASSERT=0 ${QT_FLAGS} -I/usr/include/opencv4 tc001.cpp thread.cpp qt_toolbar.cpp -o redux -lpthread `pkg-config --cflags --libs opencv4` ${QT_LIBS}
 
 
 # Debug for gprof, valgrind and perf

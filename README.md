@@ -38,6 +38,7 @@ Rewritten with additional functionality, bug fixes, optimizations and offline po
   - With out translucent OSD menu
   - With out translucent OSD menu and overlayed graphics, video image only
 - Portrait and Landscape rotations in 90 degree increments.
+  - With a Qt build of OpenCV, a Rotate button is also added to the window's toolbar (same as key 8). The build scripts enable it automatically when the Qt development files are installed (`sudo apt install qtbase5-dev`, or `qt6-base-dev` if your OpenCV uses Qt 6).
 - Translucent OSD settings and keybinding menus.
 - Integer scaling from 1X native resolution to full screen.
 - Switchable Celsius / Fahrenheit displays.
