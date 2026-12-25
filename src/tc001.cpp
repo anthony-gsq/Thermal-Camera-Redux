@@ -4885,6 +4885,23 @@ void *thermalDataThread( void *ptr ) {
 #endif // if ! DRAW_SINGLE_THREAD /* ] */
 
 
+// AMPBANK M256 (USB 3474:4321) sends 256x386 frames:
+//	rows   0-191 image, rows 192-193 info (camera metadata), rows 194-385 thermal data.
+// Drop the 2 info rows so the rest of the app, including .raw recording and offline
+// playback, sees the same 256x384 layout as the TC001.  Other frame sizes are untouched.
+#define M256_INFO_ROWS	2
+
+static void normalizeFrame( Mat &frame ) {
+	if ( frame.cols != FIXED_TC_WIDTH || frame.rows != (FIXED_TC_HEIGHT * 2) + M256_INFO_ROWS ) {
+		return;
+	}
+	Mat packed( FIXED_TC_HEIGHT * 2, FIXED_TC_WIDTH, frame.type() );
+	frame.rowRange( 0, FIXED_TC_HEIGHT ).copyTo( packed.rowRange( 0, FIXED_TC_HEIGHT ) );
+	frame.rowRange( FIXED_TC_HEIGHT + M256_INFO_ROWS, frame.rows )
+	     .copyTo( packed.rowRange( FIXED_TC_HEIGHT, FIXED_TC_HEIGHT * 2 ) );
+	frame = packed;
+}
+
 int openCamera( VideoCapture &cap, char *camera, int displayUsage ) {
 
 #if 1
@@ -4924,7 +4941,17 @@ int openCamera( VideoCapture &cap, char *camera, int displayUsage ) {
 	}
 
 	printf("%s(%d): Opened camera %s\n", __func__,__LINE__, camera); FF();
- 
+
+	// The AMPBANK M256 offers YUYV 256x194 and 256x386, and may start in the 194-row mode.
+	// If the camera isn't already in the TC001's 256x384 mode, ask for the M256's 256x386
+	// image + thermal mode.  TC001 / P2 Pro cameras already default to 384 rows and are untouched.
+	if ( (int)cap.get(CAP_PROP_FRAME_HEIGHT) != (FIXED_TC_HEIGHT * 2) ) {
+		cap.set(CAP_PROP_FRAME_WIDTH,  FIXED_TC_WIDTH);
+		cap.set(CAP_PROP_FRAME_HEIGHT, (FIXED_TC_HEIGHT * 2) + M256_INFO_ROWS);
+	}
+	printf("%s(%d): Frame size %dx%d\n", __func__,__LINE__,
+		(int)cap.get(CAP_PROP_FRAME_WIDTH), (int)cap.get(CAP_PROP_FRAME_HEIGHT)); FF();
+
 // gamma(300.00) sharp(50.00) temp(4600.00) hue(0.00) gain(-1.00) contrast(50.00) bright(0.00) exposure(166.00) saturation(64)
 // V4L2
 // fps(25.00) foc(-1.00) br(-1.00) fmt(-1.00) gamma(300.00) sharp(50.00) temp(4600.00) hue(0.00) gain(-1.00) contrast(50.00) bright(0.00) exposure(166.00) saturation(64.00)
@@ -5357,11 +5384,13 @@ int mainPrivate (int argc, char *argv[]) {
 					int readError;
 					if (0 == lastGoodFrame) {
 						cap >> tFrame_1;
+						normalizeFrame( tFrame_1 );
 						readError     = tFrame_1.empty();
 						lastGoodFrame = readError ?        0 :        1;
 						rawFrame      = readError ? tFrame_0 : tFrame_1;
 					} else {
 						cap >> tFrame_0;
+						normalizeFrame( tFrame_0 );
 						readError     = tFrame_0.empty();
 						lastGoodFrame = readError ?        1 :        0;
 						rawFrame      = readError ? tFrame_1 : tFrame_0;
